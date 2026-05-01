@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tidsregistrering</title>
+  <script src="./node_modules/exceljs/dist/exceljs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      color: #1a1a2e;
+      margin-bottom: 32px;
+      letter-spacing: 0.5px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      margin-bottom: 24px;
+    }
+
+    .status {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .task-name {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #1a1a2e;
+      margin-bottom: 4px;
+      min-height: 1.4em;
+    }
+
+    .timer {
+      font-size: 3rem;
+      font-weight: 700;
+      color: #4f46e5;
+      letter-spacing: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer.idle {
+      color: #aaa;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    button {
+      padding: 12px 32px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+
+    button:active { transform: scale(0.97); }
+
+    #btn-start {
+      background: #4f46e5;
+      color: white;
+    }
+
+    #btn-start:hover { background: #4338ca; }
+
+    #btn-stop {
+      background: #ef4444;
+      color: white;
+      display: none;
+    }
+
+    #btn-stop:hover { background: #dc2626; }
+
+    .log-card {
+      background: white;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+
+    .log-header {
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .log-header h2 {
+      font-size: 1rem;
+      color: #555;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .log-total {
+      font-size: 0.85rem;
+      color: #888;
+    }
+
+    #btn-export {
+      background: #f0fdf4;
+      color: #16a34a;
+      border: 1.5px solid #bbf7d0;
+      padding: 7px 16px;
+      font-size: 0.85rem;
+      border-radius: 8px;
+      display: none;
+    }
+
+    #btn-export:hover { background: #dcfce7; }
+
+    .log-empty {
+      padding: 32px 24px;
+      text-align: center;
+      color: #bbb;
+      font-size: 0.95rem;
+    }
+
+    .log-list {
+      list-style: none;
+    }
+
+    .log-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 24px;
+      border-bottom: 1px solid #f5f5f5;
+    }
+
+    .log-list li:last-child { border-bottom: none; }
+
+    .log-task { font-weight: 500; color: #1a1a2e; }
+    .log-time { color: #4f46e5; font-weight: 600; font-size: 0.95rem; }
+    .log-start { font-size: 0.78rem; color: #aaa; margin-top: 2px; }
+
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.active { display: flex; }
+
+    .modal {
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      width: 90%;
+      max-width: 380px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.2);
+    }
+
+    .modal h3 {
+      font-size: 1.2rem;
+      margin-bottom: 16px;
+      color: #1a1a2e;
+    }
+
+    .modal input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #e5e7eb;
+      border-radius: 10px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 16px;
+    }
+
+    .modal input:focus { border-color: #4f46e5; }
+
+    .modal-btns {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    #btn-cancel {
+      background: #f3f4f6;
+      color: #555;
+      padding: 10px 22px;
+    }
+
+    #btn-confirm {
+      background: #4f46e5;
+      color: white;
+      padding: 10px 22px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Tidsregistrering</h1>
+
+  <div class="card">
+    <div class="status">
+      <div class="task-name" id="current-task">&nbsp;</div>
+      <div class="timer idle" id="timer">00:00:00</div>
+    </div>
+    <div class="controls">
+      <button id="btn-start">Start</button>
+      <button id="btn-stop">Stop</button>
+    </div>
+  </div>
+
+  <div class="log-card">
+    <div class="log-header">
+      <h2>Log</h2>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="log-total" id="log-total"></span>
+        <button id="btn-export">Eksporter til Excel</button>
+      </div>
+    </div>
+    <div id="log-empty" class="log-empty">Ingen opgaver endnu</div>
+    <ul class="log-list" id="log-list"></ul>
+  </div>
+
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal">
+      <h3>Hvad arbejder du på?</h3>
+      <input type="text" id="task-input" placeholder="Opgavenavn..." autocomplete="off">
+      <div class="modal-btns">
+        <button id="btn-cancel">Annuller</button>
+        <button id="btn-confirm">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let startTime = null;
+    let timerInterval = null;
+    let currentTask = '';
+    const log = [];
+
+    const timerEl = document.getElementById('timer');
+    const currentTaskEl = document.getElementById('current-task');
+    const btnStart = document.getElementById('btn-start');
+    const btnStop = document.getElementById('btn-stop');
+    const modalOverlay = document.getElementById('modal-overlay');
+    const taskInput = document.getElementById('task-input');
+    const btnConfirm = document.getElementById('btn-confirm');
+    const btnCancel = document.getElementById('btn-cancel');
+    const logList = document.getElementById('log-list');
+    const logEmpty = document.getElementById('log-empty');
+    const logTotal = document.getElementById('log-total');
+    const btnExport = document.getElementById('btn-export');
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function formatElapsed(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function formatDuration(ms) {
+      const totalMin = Math.floor(ms / 60000);
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      if (h > 0 && m > 0) return `${h} t ${m} min`;
+      if (h > 0) return `${h} t`;
+      if (m > 0) return `${m} min`;
+      return '< 1 min';
+    }
+
+    function formatTime(date) {
+      return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function updateTimer() {
+      timerEl.textContent = formatElapsed(Date.now() - startTime);
+    }
+
+    function openModal() {
+      taskInput.value = '';
+      modalOverlay.classList.add('active');
+      setTimeout(() => taskInput.focus(), 50);
+    }
+
+    function closeModal() {
+      modalOverlay.classList.remove('active');
+    }
+
+    function startTracking(name) {
+      currentTask = name;
+      startTime = Date.now();
+      currentTaskEl.textContent = name;
+      timerEl.classList.remove('idle');
+      btnStart.style.display = 'none';
+      btnStop.style.display = 'inline-block';
+      timerInterval = setInterval(updateTimer, 1000);
+    }
+
+    function stopTracking() {
+      const elapsed = Date.now() - startTime;
+      clearInterval(timerInterval);
+
+      log.unshift({ task: currentTask, duration: elapsed, start: new Date(startTime), end: new Date() });
+      renderLog();
+
+      timerEl.textContent = '00:00:00';
+      timerEl.classList.add('idle');
+      currentTaskEl.innerHTML = '&nbsp;';
+      btnStop.style.display = 'none';
+      btnStart.style.display = '';
+      startTime = null;
+      currentTask = '';
+    }
+
+    function renderLog() {
+      logList.innerHTML = '';
+
+      if (log.length === 0) {
+        logEmpty.style.display = '';
+        logTotal.textContent = '';
+        btnExport.style.display = 'none';
+        return;
+      }
+
+      logEmpty.style.display = 'none';
+      btnExport.style.display = 'inline-block';
+
+      let totalMs = log.reduce((sum, e) => sum + e.duration, 0);
+      logTotal.textContent = 'Total: ' + formatDuration(totalMs);
+
+      log.forEach(entry => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <div>
+            <div class="log-task">${entry.task}</div>
+            <div class="log-start">Startet ${formatTime(entry.start)}</div>
+          </div>
+          <div class="log-time">${formatDuration(entry.duration)}</div>
+        `;
+        logList.appendChild(li);
+      });
+    }
+
+    btnStart.addEventListener('click', openModal);
+
+    btnConfirm.addEventListener('click', () => {
+      const name = taskInput.value.trim();
+      if (!name) { taskInput.focus(); return; }
+      closeModal();
+      startTracking(name);
+    });
+
+    taskInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') btnConfirm.click();
+      if (e.key === 'Escape') closeModal();
+    });
+
+    btnCancel.addEventListener('click', closeModal);
+    modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) closeModal(); });
+
+    btnStop.addEventListener('click', stopTracking);
+
+    function fmtHHMM(ms) {
+      const totalMin = Math.floor(ms / 60000);
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      return `${pad(h)}:${pad(m)}`;
+    }
+
+    const borderStyle = { style: 'thin', color: { argb: 'FF000000' } };
+    const allBorders = { top: borderStyle, left: borderStyle, bottom: borderStyle, right: borderStyle };
+
+    function styleRow(row, fillArgb, bold) {
+      row.eachCell({ includeEmpty: true }, cell => {
+        cell.font = { bold, name: 'Calibri', size: 11 };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillArgb } };
+        cell.border = allBorders;
+        cell.alignment = { vertical: 'middle' };
+      });
+    }
+
+    btnExport.addEventListener('click', async () => {
+      const today = new Date();
+      const dateStr = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+      const totalMs = log.reduce((sum, e) => sum + e.duration, 0);
+
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Tidsregistrering');
+
+      ws.columns = [
+        { width: 28 },
+        { width: 10 },
+        { width: 10 },
+        { width: 18 },
+      ];
+
+      const header = ws.addRow(['Opgave', 'Start', 'Slut', 'Varighed (timer)']);
+      styleRow(header, 'FF70AD47', true);
+
+      [...log].reverse().forEach(e => {
+        const row = ws.addRow([e.task, formatTime(e.start), formatTime(e.end), fmtHHMM(e.duration)]);
+        styleRow(row, 'FFFFFFFF', false);
+        row.getCell(2).alignment = { horizontal: 'right', vertical: 'middle' };
+        row.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
+        row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
+      });
+
+      ws.addRow([]);
+
+      const total = ws.addRow(['Total', '', '', fmtHHMM(totalMs)]);
+      styleRow(total, 'FFFFFF00', true);
+      total.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
+
+      const buffer = await wb.xlsx.writeBuffer();
+      if (window.electronAPI) {
+        await window.electronAPI.saveExcel(buffer);
+      } else {
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `tidsregistrering-${dateStr}.xlsx`;
+        a.click();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{
+  "name": "tidsreg",
+  "version": "1.0.0",
+  "description": "",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "keywords": [],
+  "author": "Knowit",
+  "license": "ISC",
+  "type": "commonjs",
+  "build": {
+    "appId": "dk.knowit.tidsreg",
+    "productName": "Tidsregistrering",
+    "win": {
+      "target": "nsis",
+      "requestedExecutionLevel": "asInvoker",
+      "forceCodeSigning": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Tidsregistrering",
+      "artifactName": "setupTidsReg.exe"
+    },
+    "files": [
+      "index.html",
+      "main.js",
+      "preload.js",
+      "node_modules/**/*"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^41.4.0",
+    "electron-builder": "^26.8.1"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}
